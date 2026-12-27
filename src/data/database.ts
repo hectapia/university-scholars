@@ -17,6 +17,7 @@ export const connectToDatabase = async (
     client = new MongoClient(url);
     await client.connect();
     database = databaseName ? client.db(databaseName) : client.db();
+    await database.collection('users').createIndex({ githubId: 1 }, { unique: true });
     return database;
 };
 

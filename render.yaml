@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: university-scholars-api
+    runtime: node
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: MONGODB_URL
+        sync: false
+      - key: MONGODB_DATABASE
+        value: academic
+      - key: SESSION_SECRET
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: ADMIN_GITHUB_IDS
+        sync: false
+      - key: CALLBACK_URL
+        value: https://university-scholars-api.onrender.com/github/callback
+      - key: FRONTEND_URL
+        value: https://university-scholars.onrender.com
+  - type: static
+    name: university-scholars
+    buildCommand: npm ci --prefix frontend && npm --prefix frontend run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: VITE_API_BASE_URL
+        value: https://university-scholars-api.onrender.com

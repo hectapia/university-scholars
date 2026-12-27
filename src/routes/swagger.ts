@@ -5,6 +5,9 @@ import swaggerDocument from '../../swagger.json';
 const router = Router();
 
 router.use('/api-docs', swaggerUi.serve);
-router.get('/api-docs', swaggerUi.setup(swaggerDocument));
+router.get('/api-docs', swaggerUi.setup(swaggerDocument, {
+    customSiteTitle: 'University Scholars API Reference',
+    explorer: true
+}));
 
 export default router;

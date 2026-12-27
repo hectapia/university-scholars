@@ -46,8 +46,12 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   return response.json() as Promise<T>;
 };
 
-export const getRecords = (resource: Resource): Promise<AcademicRecord[]> =>
-  request<AcademicRecord[]>(`/${resource}`);
+export const getRecords = (
+  resource: Resource,
+  page = 1,
+  limit = 100,
+): Promise<AcademicRecord[]> =>
+  request<AcademicRecord[]>(`/${resource}?page=${page}&limit=${limit}`);
 
 export const getAuthStatus = (): Promise<AuthStatus> =>
   request<AuthStatus>('/auth/status');

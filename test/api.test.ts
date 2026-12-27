@@ -4,6 +4,12 @@ import { test, type TestContext } from 'node:test';
 import { ObjectId, type Db, type Document } from 'mongodb';
 import * as database from '../src/data/database.js';
 import { createApp } from '../src/app.js';
+import { academicResources, type AcademicResource } from '../src/config/academic-resources.js';
+import {
+    getRecordDeletionConflict,
+    validateRecordInput,
+    validateRecordReferences
+} from '../src/routes/records.js';
 
 const makeDatabase = () => {
     const studentId = new ObjectId();
@@ -18,9 +24,32 @@ const makeDatabase = () => {
             city: 'London',
             state: 'UK',
             birthdate: '1815-12-10'
+        }, {
+            _id: new ObjectId(),
+            fname: 'Charles',
+            lname: 'Babbage',
+            email: 'charles@example.com',
+            major: 'Mathematics',
+            gender: 'M',
+            city: 'London',
+            state: 'UK'
         }],
         departments: [{ department: 'Mathematics', deptCode: 'MA' }],
-        courses: [{ deptCode: 'MA', courseNum: '101', courseName: 'Algebra' }]
+        courses: [{ deptCode: 'MA', courseNum: '101', courseName: 'Algebra' }],
+        enrollments: [{
+            studentId: studentId.toHexString(),
+            sectionId: new ObjectId().toHexString(),
+            status: 'enrolled',
+            enrolledAt: '2026-01-15'
+        }],
+        'course-sections': [{
+            _id: new ObjectId(),
+            courseId: new ObjectId().toHexString(),
+            instructorId: new ObjectId().toHexString(),
+            termId: new ObjectId().toHexString(),
+            sectionNumber: '01',
+            capacity: 25
+        }]
     };
     let collectionLookups = 0;
     const fakeDatabase = {
@@ -28,10 +57,58 @@ const makeDatabase = () => {
             collectionLookups += 1;
             const documents = records[name] ?? [];
             return {
-                find: () => ({ toArray: async () => documents }),
-                findOne: async (filter: { _id?: ObjectId }) =>
+                find: (filter: Record<string, unknown> = {}) => {
+                    let result = documents.filter((document) =>
+                        Object.entries(filter).every(([key, value]) => {
+                            const actual = document[key];
+                            if (actual instanceof ObjectId && value instanceof ObjectId) {
+                                return actual.equals(value);
+                            }
+                            return actual === value;
+                        })
+                    );
+                    interface Cursor {
+                        sort(spec: Record<string, number>): Cursor;
+                        skip(amount: number): Cursor;
+                        limit(size: number): Cursor;
+                        toArray(): Promise<Document[]>;
+                    }
+                    const cursor: Cursor = {
+                        sort(spec) {
+                            const [field, direction] = Object.entries(spec)[0] ?? [];
+                            if (field && direction) {
+                                result = [...result].sort((left, right) => {
+                                    const a = left[field];
+                                    const b = right[field];
+                                    const comparison = typeof a === 'number' && typeof b === 'number'
+                                        ? a - b
+                                        : String(a ?? '').localeCompare(String(b ?? ''));
+                                    return comparison * direction;
+                                });
+                            }
+                            return cursor;
+                        },
+                        skip(amount) {
+                            result = result.slice(amount);
+                            return cursor;
+                        },
+                        limit(size) {
+                            result = result.slice(0, size);
+                            return cursor;
+                        },
+                        toArray: async () => result
+                    };
+                    return cursor;
+                },
+                findOne: async (filter: Record<string, unknown>) =>
                     documents.find((document) =>
-                        filter._id && document._id?.equals(filter._id)
+                        Object.entries(filter).every(([key, value]) => {
+                            const actual = document[key];
+                            if (actual instanceof ObjectId && value instanceof ObjectId) {
+                                return actual.equals(value);
+                            }
+                            return actual === value;
+                        })
                     ) ?? null
             };
         }
@@ -76,11 +153,53 @@ const withApi = async (
 test('GET collection routes return records from MongoDB', async (context) => {
     const fake = makeDatabase();
     await withApi(context, fake.database, async (baseUrl) => {
-        for (const resource of ['students', 'departments', 'courses']) {
+        for (const resource of Object.keys(academicResources) as AcademicResource[]) {
             const response = await fetch(`${baseUrl}/${resource}`);
             assert.equal(response.status, 200);
             assert.ok(Array.isArray(await response.json()));
         }
+    });
+});
+
+test('GET collection routes support safe filtering, sorting, and pagination', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async (baseUrl) => {
+        const response = await fetch(
+            `${baseUrl}/students?major=Mathematics&page=2&limit=1&sortBy=lname&sortOrder=asc`
+        );
+        const records = await response.json() as { fname: string }[];
+
+        assert.equal(response.status, 200);
+        assert.equal(records.length, 1);
+        assert.equal(records[0]?.fname, 'Ada');
+    });
+});
+
+test('GET collection routes reject unsupported or invalid query parameters', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async (baseUrl) => {
+        for (const query of [
+            '?admin=true',
+            '?limit=0',
+            '?limit=101',
+            '?sortOrder=sideways',
+            '?capacity=0',
+            '?page=999999999999999999999'
+        ]) {
+            const response = await fetch(`${baseUrl}/students${query}`);
+            assert.equal(response.status, 400, query);
+        }
+    });
+});
+
+test('numeric query filters match numeric MongoDB fields', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async (baseUrl) => {
+        const response = await fetch(`${baseUrl}/course-sections?capacity=25`);
+        const records = await response.json() as Document[];
+
+        assert.equal(response.status, 200);
+        assert.equal(records.length, 1);
     });
 });
 
@@ -92,6 +211,16 @@ test('GET item route returns the matching record', async (context) => {
 
         assert.equal(response.status, 200);
         assert.equal(student.fname, 'Ada');
+    });
+});
+
+test('every academic collection has a working GET item route', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async (baseUrl) => {
+        for (const resource of Object.keys(academicResources) as AcademicResource[]) {
+            const response = await fetch(`${baseUrl}/${resource}/${new ObjectId()}`);
+            assert.equal(response.status, 404, resource);
+        }
     });
 });
 
@@ -122,9 +251,105 @@ test('write routes reject requests without an authenticated session', async (con
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({})
         });
-
         assert.equal(response.status, 401);
         assert.equal(fake.getCollectionLookups(), 0);
+    });
+});
+
+test('malformed JSON bodies return a client error', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async (baseUrl) => {
+        const response = await fetch(`${baseUrl}/students`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{'
+        });
+
+        assert.equal(response.status, 400);
+        assert.deepEqual(await response.json(), { error: 'Invalid request body.' });
+    });
+});
+
+test('POST and PUT resource schemas reject missing, malformed, and unsupported fields', () => {
+    for (const resource of Object.keys(academicResources) as AcademicResource[]) {
+        const result = validateRecordInput(resource, {});
+        assert.ok('status' in result, resource);
+        assert.equal(result.status, 422, resource);
+    }
+
+    const invalidId = validateRecordInput('course-sections', {
+        courseId: 'not-an-object-id',
+        instructorId: new ObjectId().toHexString(),
+        termId: new ObjectId().toHexString(),
+        sectionNumber: '01',
+        capacity: '25'
+    });
+    assert.ok('status' in invalidId);
+    assert.equal(invalidId.status, 422);
+
+    const invalidDate = validateRecordInput('terms', {
+        termName: 'Fall 2026',
+        startDate: '2026-08-01',
+        endDate: '2026-02-30'
+    });
+    assert.ok('status' in invalidDate);
+    assert.equal(invalidDate.status, 422);
+
+    const invalidTermRange = validateRecordInput('terms', {
+        termName: 'Fall 2026',
+        startDate: '2026-09-01',
+        endDate: '2026-08-31'
+    });
+    assert.ok('status' in invalidTermRange);
+    assert.equal(invalidTermRange.status, 422);
+
+    const invalidEnrollmentStatus = validateRecordInput('enrollments', {
+        studentId: new ObjectId().toHexString(),
+        sectionId: new ObjectId().toHexString(),
+        status: 'active',
+        enrolledAt: '2026-08-01'
+    });
+    assert.ok('status' in invalidEnrollmentStatus);
+    assert.equal(invalidEnrollmentStatus.status, 422);
+
+    const unexpectedField = validateRecordInput('departments', {
+        department: 'Mathematics',
+        deptCode: 'MA',
+        admin: true
+    });
+    assert.ok('status' in unexpectedField);
+    assert.equal(unexpectedField.status, 400);
+
+    const validSection = validateRecordInput('course-sections', {
+        courseId: new ObjectId().toHexString(),
+        instructorId: new ObjectId().toHexString(),
+        termId: new ObjectId().toHexString(),
+        sectionNumber: '01',
+        capacity: '25'
+    });
+    assert.ok('value' in validSection);
+    assert.equal(validSection.value.capacity, 25);
+});
+
+test('academic references must exist and referenced records cannot be deleted', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async () => {
+        assert.equal(
+            await validateRecordReferences('courses', { deptCode: 'MA' }),
+            undefined
+        );
+        assert.match(
+            await validateRecordReferences('courses', { deptCode: 'NOPE' }) ?? '',
+            /does not exist/
+        );
+        assert.match(
+            await getRecordDeletionConflict(
+                'students',
+                { _id: fake.studentId },
+                fake.studentId.toHexString()
+            ) ?? '',
+            /enrollments records reference it/
+        );
     });
 });
 
@@ -137,6 +362,86 @@ test('auth status reports an unauthenticated session', async (context) => {
         assert.equal(response.status, 200);
         assert.equal(status.authenticated, false);
         assert.equal(status.user, null);
+    });
+});
+
+test('GET support routes are available and protected user routes reject anonymous access', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async (baseUrl) => {
+        for (const [path, expectedStatus] of [
+            ['/', 200],
+            ['/health', 200],
+            ['/not-a-route', 404],
+            ['/api-docs', 301],
+            ['/api-docs/', 200],
+            ['/github/callback', 503],
+            ['/login', 503],
+            ['/users', 401],
+            [`/users/${new ObjectId()}`, 401],
+            ['/logout', 302]
+        ] as const) {
+            const response = await fetch(`${baseUrl}${path}`, { redirect: 'manual' });
+            assert.equal(response.status, expectedStatus, path);
+        }
+    });
+});
+
+test('API responses include security headers', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async (baseUrl) => {
+        const response = await fetch(`${baseUrl}/health`);
+
+        assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    });
+});
+
+test('GraphQL GET queries expose academic collections', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async (baseUrl) => {
+        const query = encodeURIComponent('{ records(resource: STUDENTS) }');
+        const response = await fetch(`${baseUrl}/graphql?query=${query}`);
+        const result = await response.json() as { data: { records: { fname: string }[] } };
+
+        assert.equal(response.status, 200);
+        assert.equal(result.data.records[0]?.fname, 'Ada');
+    });
+});
+
+test('GraphQL filters accept JSON values with the expected field types', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async (baseUrl) => {
+        const query = encodeURIComponent(
+            '{ records(resource: COURSE_SECTIONS, filter: { capacity: 25 }) }'
+        );
+        const response = await fetch(`${baseUrl}/graphql?query=${query}`);
+        const result = await response.json() as { data: { records: Document[] } };
+
+        assert.equal(response.status, 200);
+        assert.equal(result.data.records.length, 1);
+    });
+});
+
+test('GraphQL mutations require authentication and are not accepted over GET', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async (baseUrl) => {
+        const mutation = 'mutation { deleteRecord(resource: STUDENTS, id: "000000000000000000000001") }';
+        const getResponse = await fetch(
+            `${baseUrl}/graphql?query=${encodeURIComponent(mutation)}`
+        );
+        assert.equal(getResponse.status, 405);
+
+        const postResponse = await fetch(`${baseUrl}/graphql`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: mutation })
+        });
+        const result = await postResponse.json() as {
+            errors: { extensions: { code: string } }[];
+        };
+
+        assert.equal(postResponse.status, 200);
+        assert.equal(result.errors[0]?.extensions.code, 'UNAUTHENTICATED');
+        assert.equal(fake.getCollectionLookups(), 0);
     });
 });
 

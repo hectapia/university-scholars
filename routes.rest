@@ -1,49 +1,21 @@
-// localhost
-### Get all student
-GET http://localhost:3001/students/
+@api = http://localhost:3001
 
-### Get contacts by Id
-GET http://localhost:3001/students/65f4bfe0662bda929d894442
+### Health
+GET {{api}}/health
 
-### Create a student
-POST http://localhost:3001/students/ HTTP/1.1
+### List students with filter and pagination
+GET {{api}}/students?major=Mathematics&page=1&limit=25&sortBy=lname&sortOrder=asc
+
+### List departments
+GET {{api}}/departments
+
+### GraphQL academic record query
+POST {{api}}/graphql
 Content-Type: application/json
 
-    {
-    "fname": "Peter",
-    "lname": "Myers",
-    "email": "peteryers@university.eku",
-    "major": "Software Development",
-    "gender": "M",
-    "city": "Miami",
-    "state": "FL",
-    "birthdate": "1996-03-15"
-    }
+{
+  "query": "{ records(resource: STUDENTS, page: 1, limit: 25) }"
+}
 
-### Put a student
-PUT http://localhost:3001/students/65f92378afc7b965b1060c4f HTTP/1.1
-Content-Type: application/json
-
-    {
-    "fname": "Peter",
-    "lname": "Myers",
-    "email": "petermyers@university.edu",
-    "major": "Software Development",
-    "gender": "M",
-    "city": "Miami",
-    "state": "FL",
-    "birthdate": "1995-04-17"
-    }
-
-### Delete a student
-DELETE http://localhost:3001/students/65f92097cb822dac64253a40 HTTP/1.1
-Content-Type: application/json
-
-### Create a department
-POST http://localhost:3001/departments/ HTTP/1.1
-Content-Type: application/json
-
-    {
-    "department": "PHYSICS",
-    "deptCode": "PH"
-    }
+### API documentation
+GET {{api}}/api-docs
