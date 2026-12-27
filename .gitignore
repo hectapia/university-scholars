@@ -6,3 +6,6 @@
 /frontend/.env.local
 /dist/
 /frontend/dist/
+
+# Ignore the following files for GitHub SDLC Portfolio Strategy
+GitHub_SDLC_Portfolio_Strategy.md

@@ -16,6 +16,11 @@ const resources: { key: Resource; label: string; singular: string }[] = [
   { key: 'students', label: 'Students', singular: 'student' },
   { key: 'departments', label: 'Departments', singular: 'department' },
   { key: 'courses', label: 'Courses', singular: 'course' },
+  { key: 'programs', label: 'Programs', singular: 'program' },
+  { key: 'instructors', label: 'Instructors', singular: 'instructor' },
+  { key: 'terms', label: 'Terms', singular: 'term' },
+  { key: 'course-sections', label: 'Course sections', singular: 'course section' },
+  { key: 'enrollments', label: 'Enrollments', singular: 'enrollment' },
 ];
 
 const fields: Record<Resource, { name: string; label: string; type?: string; required?: boolean }[]> = {
@@ -24,6 +29,7 @@ const fields: Record<Resource, { name: string; label: string; type?: string; req
     { name: 'lname', label: 'Last name', required: true },
     { name: 'email', label: 'Email address', type: 'email', required: true },
     { name: 'major', label: 'Major', required: true },
+    { name: 'programCode', label: 'Program code' },
     { name: 'gender', label: 'Gender', required: true },
     { name: 'city', label: 'City', required: true },
     { name: 'state', label: 'State / province', required: true },
@@ -38,21 +44,74 @@ const fields: Record<Resource, { name: string; label: string; type?: string; req
     { name: 'courseNum', label: 'Course number', required: true },
     { name: 'deptCode', label: 'Department code', required: true },
   ],
+  programs: [
+    { name: 'programName', label: 'Program name', required: true },
+    { name: 'programCode', label: 'Program code', required: true },
+    { name: 'deptCode', label: 'Department code', required: true },
+  ],
+  instructors: [
+    { name: 'fname', label: 'First name', required: true },
+    { name: 'lname', label: 'Last name', required: true },
+    { name: 'email', label: 'Email address', type: 'email', required: true },
+    { name: 'deptCode', label: 'Department code', required: true },
+  ],
+  terms: [
+    { name: 'termName', label: 'Term name', required: true },
+    { name: 'startDate', label: 'Start date', type: 'date', required: true },
+    { name: 'endDate', label: 'End date', type: 'date', required: true },
+  ],
+  'course-sections': [
+    { name: 'courseId', label: 'Course ID', required: true },
+    { name: 'instructorId', label: 'Instructor ID', required: true },
+    { name: 'termId', label: 'Term ID', required: true },
+    { name: 'sectionNumber', label: 'Section number', required: true },
+    { name: 'capacity', label: 'Capacity', type: 'number', required: true },
+  ],
+  enrollments: [
+    { name: 'studentId', label: 'Student ID', required: true },
+    { name: 'sectionId', label: 'Course section ID', required: true },
+    { name: 'status', label: 'Status (enrolled, waitlisted, withdrawn)', required: true },
+    { name: 'enrolledAt', label: 'Enrollment date', type: 'date', required: true },
+  ],
 };
 
 const emptyRecords: Record<Resource, AcademicRecord[]> = {
   students: [],
   departments: [],
   courses: [],
+  programs: [],
+  instructors: [],
+  terms: [],
+  'course-sections': [],
+  enrollments: [],
 };
 
 const fetchAllRecords = async (): Promise<Record<Resource, AcademicRecord[]>> => {
-  const [students, departments, courses] = await Promise.all([
-    getRecords('students'),
-    getRecords('departments'),
-    getRecords('courses'),
-  ]);
-  return { students, departments, courses };
+  const entries = await Promise.all(
+    resources.map(async ({ key }) => {
+      const allRecords: AcademicRecord[] = [];
+      let page = 1;
+      let currentPage: AcademicRecord[];
+      do {
+        currentPage = await getRecords(key, page);
+        allRecords.push(...currentPage);
+        page += 1;
+      } while (currentPage.length === 100);
+      return [key, allRecords] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as Record<Resource, AcademicRecord[]>;
+};
+
+const titleFields: Record<Resource, keyof AcademicRecord> = {
+  students: 'fname',
+  departments: 'department',
+  courses: 'courseName',
+  programs: 'programName',
+  instructors: 'fname',
+  terms: 'termName',
+  'course-sections': 'sectionNumber',
+  enrollments: 'status',
 };
 
 function Icon({ name }: { name: string }) {
@@ -77,21 +136,30 @@ function Icon({ name }: { name: string }) {
 }
 
 function recordTitle(resource: Resource, record: AcademicRecord): string {
-  if (resource === 'students') return `${record.fname ?? ''} ${record.lname ?? ''}`.trim();
-  if (resource === 'departments') return record.department ?? 'Untitled department';
-  return record.courseName ?? 'Untitled course';
+  if (resource === 'students' || resource === 'instructors') {
+    return `${record.fname ?? ''} ${record.lname ?? ''}`.trim();
+  }
+  return String(record[titleFields[resource]] ?? `Untitled ${resource}`);
 }
 
 function recordSubtitle(resource: Resource, record: AcademicRecord): string {
-  if (resource === 'students') return record.email ?? 'No email provided';
+  if (resource === 'students' || resource === 'instructors') return record.email ?? 'No email provided';
   if (resource === 'departments') return 'Academic department';
-  return `Course ${record.courseNum ?? 'number not set'}`;
+  if (resource === 'courses') return `Course ${record.courseNum ?? 'number not set'}`;
+  if (resource === 'programs') return `Program ${record.programCode ?? 'code not set'}`;
+  if (resource === 'terms') return `${record.startDate ?? 'No start date'} – ${record.endDate ?? 'No end date'}`;
+  if (resource === 'course-sections') return `Course ${record.courseId ?? 'not assigned'}`;
+  return `Student ${record.studentId ?? 'not assigned'}`;
 }
 
 function recordDetail(resource: Resource, record: AcademicRecord): string {
   if (resource === 'students') return record.major ?? 'Major not set';
-  if (resource === 'departments') return `Code ${record.deptCode ?? '—'}`;
-  return `Department ${record.deptCode ?? '—'}`;
+  if (resource === 'departments' || resource === 'courses' || resource === 'programs' || resource === 'instructors') {
+    return `Department ${record.deptCode ?? '—'}`;
+  }
+  if (resource === 'terms') return 'Academic term';
+  if (resource === 'course-sections') return `Capacity ${record.capacity ?? '—'} · Term ${record.termId ?? '—'}`;
+  return `Section ${record.sectionId ?? '—'}`;
 }
 
 function App() {
@@ -161,7 +229,7 @@ function App() {
       ),
     );
   }, [activeResource, query, records]);
-  const totalRecords = records.students.length + records.departments.length + records.courses.length;
+  const totalRecords = Object.values(records).reduce((total, collection) => total + collection.length, 0);
 
   const openCreateDialog = () => {
     setEditingRecord(null);
@@ -172,7 +240,10 @@ function App() {
 
   const openEditDialog = (record: AcademicRecord) => {
     setEditingRecord(record);
-    setFormValues(Object.fromEntries(fields[activeResource].map((field) => [field.name, record[field.name as keyof AcademicRecord] ?? ''])));
+    setFormValues(Object.fromEntries(fields[activeResource].map((field) => [
+      field.name,
+      String(record[field.name as keyof AcademicRecord] ?? ''),
+    ])));
     setFormError('');
     setDialogOpen(true);
   };
@@ -221,9 +292,9 @@ function App() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="/" aria-label="Campus Records home">
+        <a className="brand" href="/" aria-label="University Scholars home">
           <span className="brand-mark"><Icon name="building" /></span>
-          <span className="brand-copy"><strong>campus</strong><small>RECORDS</small></span>
+          <span className="brand-copy"><strong>university</strong><small>SCHOLARS</small></span>
         </a>
 
         <div className="sidebar-caption">WORKSPACE</div>
@@ -281,7 +352,7 @@ function App() {
             <div>
               <div className="eyebrow"><span className="eyebrow-line" /> ACADEMIC OPERATIONS</div>
               <h1>Good work starts<br /><span>with good records.</span></h1>
-              <p className="welcome-copy">A clear view of the people, programs, and courses that make your campus work.</p>
+              <p className="welcome-copy">A clear view of the people, programs, and courses that shape your university.</p>
             </div>
             <div className="welcome-art" aria-hidden="true">
               <div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" />
@@ -392,7 +463,7 @@ function App() {
                           </div>
                         </td>
                         <td><span className="detail-text">{recordDetail(activeResource, record)}</span></td>
-                        <td><code className="record-id">{record._id ? `#${record._id.slice(-6).toUpperCase()}` : '—'}</code></td>
+                        <td><code className="record-id" title={record._id}>{record._id ?? '—'}</code></td>
                         {auth?.authenticated && (
                           <td>
                             <div className="row-actions">
@@ -410,7 +481,7 @@ function App() {
             </div>
           </section>
 
-          <footer className="page-footer"><span>Thoughtfully organized for better learning.</span><span>Built for the people behind the campus <span className="footer-heart">✳</span></span></footer>
+          <footer className="page-footer"><span>Thoughtfully organized for better learning.</span><span>Built for university communities <span className="footer-heart">✳</span></span></footer>
         </div>
       </main>
 
@@ -424,7 +495,7 @@ function App() {
             <form onSubmit={(event) => void submitRecord(event)}>
               <div className="form-grid">
                 {fields[activeResource].map((field) => (
-                  <label className={`form-field ${field.name === 'email' || field.name === 'courseName' ? 'field-wide' : ''}`} key={field.name}>
+                  <label className={`form-field ${field.name === 'email' || field.name === 'courseName' || field.name.endsWith('Id') ? 'field-wide' : ''}`} key={field.name}>
                     <span>{field.label}{field.required && <i> *</i>}</span>
                     <input
                       autoComplete="off"

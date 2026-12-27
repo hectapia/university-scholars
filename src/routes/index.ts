@@ -2,22 +2,30 @@ import { Router } from 'express';
 import passport from 'passport';
 import { getFrontendUrl } from '../config/frontend.js';
 import { isGithubOAuthConfigured } from '../config/github-oauth.js';
-import courses from './courses.js';
-import departments from './departments.js';
-import students from './students.js';
+import { createAllRecordRoutes } from './records.js';
+import graphql from './graphql.js';
 import swagger from './swagger.js';
+import users from './users.js';
 
 const router = Router();
 
 router.use('/', swagger);
-router.use('/students', students);
-router.use('/departments', departments);
-router.use('/courses', courses);
+router.use('/', users);
+for (const [resource, routes] of createAllRecordRoutes()) {
+    router.use(`/${resource}`, routes);
+}
+router.use('/', graphql);
+router.get('/health', (_req, res) => res.status(200).json({ status: 'ok' }));
 
 router.get('/auth/status', (req, res) => {
     res.status(200).json({
         authenticated: Boolean(req.session.user),
-        user: req.session.user ?? null,
+        user: req.session.user
+            ? {
+                displayName: req.session.user.displayName,
+                role: req.session.user.role
+            }
+            : null,
         githubOAuthConfigured: isGithubOAuthConfigured()
     });
 });

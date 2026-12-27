@@ -1,91 +1,730 @@
 {
   "swagger": "2.0",
   "info": {
-    "title": "Univeristy API",
-    "description": "An API for Univerity API",
+    "title": "University Scholars API",
+    "description": "REST and GraphQL API for university academic records.",
     "version": "1.0.0"
   },
-  "host": "localhost:3001",
   "basePath": "/",
   "schemes": [
+    "https",
     "http"
   ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "tags": [
+    {
+      "name": "System"
+    },
+    {
+      "name": "Authentication"
+    },
+    {
+      "name": "User management"
+    },
+    {
+      "name": "GraphQL"
+    },
+    {
+      "name": "Students"
+    },
+    {
+      "name": "Departments"
+    },
+    {
+      "name": "Courses"
+    },
+    {
+      "name": "Programs"
+    },
+    {
+      "name": "Instructors"
+    },
+    {
+      "name": "Terms"
+    },
+    {
+      "name": "Course sections"
+    },
+    {
+      "name": "Enrollments"
+    }
+  ],
   "paths": {
+    "/api-docs": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Open interactive API documentation",
+        "responses": {
+          "301": {
+            "description": "Redirects to the Swagger UI page."
+          }
+        }
+      }
+    },
+    "/api-docs/": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Open interactive API documentation",
+        "responses": {
+          "200": {
+            "description": "Swagger UI documentation page."
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Check API health",
+        "responses": {
+          "200": {
+            "description": "API is healthy.",
+            "schema": {
+              "$ref": "#/definitions/Health"
+            }
+          }
+        }
+      }
+    },
+    "/auth/status": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get the current session status",
+        "responses": {
+          "200": {
+            "description": "Authentication status and OAuth availability.",
+            "schema": {
+              "$ref": "#/definitions/SessionStatus"
+            }
+          }
+        }
+      }
+    },
     "/login": {
       "get": {
-        "description": "",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Start GitHub OAuth sign-in",
         "responses": {
+          "302": {
+            "description": "Redirects to GitHub OAuth."
+          },
           "503": {
-            "description": "Service Unavailable"
+            "description": "GitHub OAuth is not configured."
+          }
+        }
+      }
+    },
+    "/github/callback": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Complete GitHub OAuth sign-in",
+        "responses": {
+          "302": {
+            "description": "Redirects to the frontend after successful sign-in."
+          },
+          "401": {
+            "description": "OAuth identity was not accepted."
+          },
+          "503": {
+            "description": "GitHub OAuth is not configured."
           }
         }
       }
     },
     "/logout": {
       "get": {
-        "description": "",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "End the current session",
         "responses": {
-          "default": {
-            "description": ""
+          "302": {
+            "description": "Session cleared; redirects to the frontend."
           }
         }
       }
     },
-    "/api-docs": {
+    "/users": {
       "get": {
-        "description": "",
+        "tags": [
+          "User management"
+        ],
+        "summary": "List OAuth users (administrator only)",
+        "description": "Requires an administrator session established through GitHub OAuth.",
         "responses": {
-          "default": {
-            "description": ""
+          "200": {
+            "description": "OAuth users and assigned roles.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/OAuthUser"
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Administrator access required."
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "get": {
+        "tags": [
+          "User management"
+        ],
+        "summary": "Get an OAuth user (administrator only)",
+        "description": "Requires an administrator session established through GitHub OAuth.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OAuth user.",
+            "schema": {
+              "$ref": "#/definitions/OAuthUser"
+            }
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Administrator access required."
+          },
+          "404": {
+            "description": "User not found."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "User management"
+        ],
+        "summary": "Update an OAuth user role (administrator only)",
+        "description": "Requires an administrator session established through GitHub OAuth.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "editor",
+                    "admin"
+                  ]
+                }
+              },
+              "required": [
+                "role"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Role updated."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Administrator access required."
+          },
+          "404": {
+            "description": "User not found."
+          },
+          "422": {
+            "description": "Invalid role."
+          }
+        }
+      }
+    },
+    "/graphql": {
+      "get": {
+        "tags": [
+          "GraphQL"
+        ],
+        "summary": "Execute a GraphQL query",
+        "description": "GET accepts query operations only. Mutations require POST.",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "variables",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "JSON-encoded GraphQL variables."
+          },
+          {
+            "name": "operationName",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GraphQL result.",
+            "schema": {
+              "$ref": "#/definitions/GraphQLResult"
+            }
+          },
+          "400": {
+            "description": "Malformed request."
+          },
+          "405": {
+            "description": "Mutations must be sent using POST."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "GraphQL"
+        ],
+        "summary": "Execute a GraphQL query or mutation",
+        "description": "Query fields: records(resource, filter, page, limit) and record(resource, id). Mutation fields: createRecord(resource, input), updateRecord(resource, id, input), and deleteRecord(resource, id). Mutations require a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string"
+                },
+                "variables": {
+                  "type": "object"
+                },
+                "operationName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GraphQL result.",
+            "schema": {
+              "$ref": "#/definitions/GraphQLResult"
+            }
+          },
+          "400": {
+            "description": "Malformed request."
           }
         }
       }
     },
     "/students/": {
       "get": {
-        "description": "",
+        "tags": [
+          "Students"
+        ],
+        "summary": "List students",
+        "description": "Filters use exact-match field values. Page size is capped at 100.",
+        "parameters": [
+          {
+            "name": "fname",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by first name."
+          },
+          {
+            "name": "lname",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by last name."
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by email address."
+          },
+          {
+            "name": "major",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by major."
+          },
+          {
+            "name": "programCode",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by program code."
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by gender."
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by city."
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by state / province."
+          },
+          {
+            "name": "birthdate",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by birth date."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 1,
+            "minimum": 1
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 25,
+            "minimum": 1,
+            "maximum": 100
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "fname",
+              "lname",
+              "email",
+              "major",
+              "programCode",
+              "gender",
+              "city",
+              "state",
+              "birthdate"
+            ]
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        ],
         "responses": {
-          "default": {
-            "description": ""
+          "200": {
+            "description": "Matching records.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/studentsRecord"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported query parameter.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
           }
         }
       },
       "post": {
-        "description": "",
+        "tags": [
+          "Students"
+        ],
+        "summary": "Create a student",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "fname": {
+                  "type": "string",
+                  "description": "First name"
+                },
+                "lname": {
+                  "type": "string",
+                  "description": "Last name"
+                },
+                "email": {
+                  "type": "string",
+                  "format": "email",
+                  "description": "Email address"
+                },
+                "major": {
+                  "type": "string",
+                  "description": "Major"
+                },
+                "programCode": {
+                  "type": "string",
+                  "description": "Program code"
+                },
+                "gender": {
+                  "type": "string",
+                  "description": "Gender"
+                },
+                "city": {
+                  "type": "string",
+                  "description": "City"
+                },
+                "state": {
+                  "type": "string",
+                  "description": "State / province"
+                },
+                "birthdate": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Birth date"
+                }
+              },
+              "required": [
+                "fname",
+                "lname",
+                "email",
+                "major",
+                "gender",
+                "city",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
         "responses": {
+          "201": {
+            "description": "Record created.",
+            "schema": {
+              "$ref": "#/definitions/CreatedRecord"
+            }
+          },
+          "400": {
+            "description": "Malformed request body.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
           "401": {
-            "description": "Unauthorized"
+            "description": "Authentication required."
+          },
+          "422": {
+            "description": "Invalid record or reference.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
           }
         }
       }
     },
     "/students/{id}": {
       "get": {
-        "description": "",
+        "tags": [
+          "Students"
+        ],
+        "summary": "Get a student",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
         "responses": {
-          "default": {
-            "description": ""
+          "200": {
+            "description": "Record.",
+            "schema": {
+              "$ref": "#/definitions/studentsRecord"
+            }
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "404": {
+            "description": "Record not found."
           }
         }
       },
       "put": {
-        "description": "",
+        "tags": [
+          "Students"
+        ],
+        "summary": "Replace a student",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "fname": {
+                  "type": "string",
+                  "description": "First name"
+                },
+                "lname": {
+                  "type": "string",
+                  "description": "Last name"
+                },
+                "email": {
+                  "type": "string",
+                  "format": "email",
+                  "description": "Email address"
+                },
+                "major": {
+                  "type": "string",
+                  "description": "Major"
+                },
+                "programCode": {
+                  "type": "string",
+                  "description": "Program code"
+                },
+                "gender": {
+                  "type": "string",
+                  "description": "Gender"
+                },
+                "city": {
+                  "type": "string",
+                  "description": "City"
+                },
+                "state": {
+                  "type": "string",
+                  "description": "State / province"
+                },
+                "birthdate": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Birth date"
+                }
+              },
+              "required": [
+                "fname",
+                "lname",
+                "email",
+                "major",
+                "gender",
+                "city",
+                "state"
+              ],
+              "additionalProperties": false
+            }
           }
         ],
         "responses": {
+          "204": {
+            "description": "Record replaced."
+          },
+          "400": {
+            "description": "Invalid ID or request body."
+          },
           "401": {
-            "description": "Unauthorized"
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "422": {
+            "description": "Invalid record or reference."
           }
         }
       },
       "delete": {
-        "description": "",
+        "tags": [
+          "Students"
+        ],
+        "summary": "Delete a student",
+        "description": "Requires a signed-in GitHub OAuth session.",
         "parameters": [
           {
             "name": "id",
@@ -95,57 +734,254 @@
           }
         ],
         "responses": {
+          "204": {
+            "description": "Record deleted."
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
           "401": {
-            "description": "Unauthorized"
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "409": {
+            "description": "A dependent record prevents deletion."
           }
         }
       }
     },
     "/departments/": {
       "get": {
-        "description": "",
+        "tags": [
+          "Departments"
+        ],
+        "summary": "List departments",
+        "description": "Filters use exact-match field values. Page size is capped at 100.",
+        "parameters": [
+          {
+            "name": "department",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by department name."
+          },
+          {
+            "name": "deptCode",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by department code."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 1,
+            "minimum": 1
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 25,
+            "minimum": 1,
+            "maximum": 100
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "department",
+              "deptCode"
+            ]
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        ],
         "responses": {
-          "default": {
-            "description": ""
+          "200": {
+            "description": "Matching records.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/departmentsRecord"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported query parameter.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
           }
         }
       },
       "post": {
-        "description": "",
+        "tags": [
+          "Departments"
+        ],
+        "summary": "Create a department",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "department": {
+                  "type": "string",
+                  "description": "Department name"
+                },
+                "deptCode": {
+                  "type": "string",
+                  "description": "Department code"
+                }
+              },
+              "required": [
+                "department",
+                "deptCode"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
         "responses": {
+          "201": {
+            "description": "Record created.",
+            "schema": {
+              "$ref": "#/definitions/CreatedRecord"
+            }
+          },
+          "400": {
+            "description": "Malformed request body.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
           "401": {
-            "description": "Unauthorized"
+            "description": "Authentication required."
+          },
+          "422": {
+            "description": "Invalid record or reference.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
           }
         }
       }
     },
     "/departments/{id}": {
       "get": {
-        "description": "",
+        "tags": [
+          "Departments"
+        ],
+        "summary": "Get a department",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
         "responses": {
-          "default": {
-            "description": ""
+          "200": {
+            "description": "Record.",
+            "schema": {
+              "$ref": "#/definitions/departmentsRecord"
+            }
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "404": {
+            "description": "Record not found."
           }
         }
       },
       "put": {
-        "description": "",
+        "tags": [
+          "Departments"
+        ],
+        "summary": "Replace a department",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "department": {
+                  "type": "string",
+                  "description": "Department name"
+                },
+                "deptCode": {
+                  "type": "string",
+                  "description": "Department code"
+                }
+              },
+              "required": [
+                "department",
+                "deptCode"
+              ],
+              "additionalProperties": false
+            }
           }
         ],
         "responses": {
+          "204": {
+            "description": "Record replaced."
+          },
+          "400": {
+            "description": "Invalid ID or request body."
+          },
           "401": {
-            "description": "Unauthorized"
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "422": {
+            "description": "Invalid record or reference."
           }
         }
       },
       "delete": {
-        "description": "",
+        "tags": [
+          "Departments"
+        ],
+        "summary": "Delete a department",
+        "description": "Requires a signed-in GitHub OAuth session.",
         "parameters": [
           {
             "name": "id",
@@ -155,57 +991,272 @@
           }
         ],
         "responses": {
+          "204": {
+            "description": "Record deleted."
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
           "401": {
-            "description": "Unauthorized"
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "409": {
+            "description": "A dependent record prevents deletion."
           }
         }
       }
     },
     "/courses/": {
       "get": {
-        "description": "",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "List courses",
+        "description": "Filters use exact-match field values. Page size is capped at 100.",
+        "parameters": [
+          {
+            "name": "deptCode",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by department code."
+          },
+          {
+            "name": "courseNum",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by course number."
+          },
+          {
+            "name": "courseName",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by course name."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 1,
+            "minimum": 1
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 25,
+            "minimum": 1,
+            "maximum": 100
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "deptCode",
+              "courseNum",
+              "courseName"
+            ]
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        ],
         "responses": {
-          "default": {
-            "description": ""
+          "200": {
+            "description": "Matching records.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/coursesRecord"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported query parameter.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
           }
         }
       },
       "post": {
-        "description": "",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "Create a course",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "deptCode": {
+                  "type": "string",
+                  "description": "Department code"
+                },
+                "courseNum": {
+                  "type": "string",
+                  "description": "Course number"
+                },
+                "courseName": {
+                  "type": "string",
+                  "description": "Course name"
+                }
+              },
+              "required": [
+                "deptCode",
+                "courseNum",
+                "courseName"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
         "responses": {
+          "201": {
+            "description": "Record created.",
+            "schema": {
+              "$ref": "#/definitions/CreatedRecord"
+            }
+          },
+          "400": {
+            "description": "Malformed request body.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
           "401": {
-            "description": "Unauthorized"
+            "description": "Authentication required."
+          },
+          "422": {
+            "description": "Invalid record or reference.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
           }
         }
       }
     },
     "/courses/{id}": {
       "get": {
-        "description": "",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "Get a course",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
         "responses": {
-          "default": {
-            "description": ""
+          "200": {
+            "description": "Record.",
+            "schema": {
+              "$ref": "#/definitions/coursesRecord"
+            }
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "404": {
+            "description": "Record not found."
           }
         }
       },
       "put": {
-        "description": "",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "Replace a course",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "deptCode": {
+                  "type": "string",
+                  "description": "Department code"
+                },
+                "courseNum": {
+                  "type": "string",
+                  "description": "Course number"
+                },
+                "courseName": {
+                  "type": "string",
+                  "description": "Course name"
+                }
+              },
+              "required": [
+                "deptCode",
+                "courseNum",
+                "courseName"
+              ],
+              "additionalProperties": false
+            }
           }
         ],
         "responses": {
+          "204": {
+            "description": "Record replaced."
+          },
+          "400": {
+            "description": "Invalid ID or request body."
+          },
           "401": {
-            "description": "Unauthorized"
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "422": {
+            "description": "Invalid record or reference."
           }
         }
       },
       "delete": {
-        "description": "",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "Delete a course",
+        "description": "Requires a signed-in GitHub OAuth session.",
         "parameters": [
           {
             "name": "id",
@@ -215,15 +1266,2151 @@
           }
         ],
         "responses": {
+          "204": {
+            "description": "Record deleted."
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
           "401": {
-            "description": "Unauthorized"
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "409": {
+            "description": "A dependent record prevents deletion."
+          }
+        }
+      }
+    },
+    "/programs/": {
+      "get": {
+        "tags": [
+          "Programs"
+        ],
+        "summary": "List programs",
+        "description": "Filters use exact-match field values. Page size is capped at 100.",
+        "parameters": [
+          {
+            "name": "programName",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by program name."
+          },
+          {
+            "name": "programCode",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by program code."
+          },
+          {
+            "name": "deptCode",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by department code."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 1,
+            "minimum": 1
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 25,
+            "minimum": 1,
+            "maximum": 100
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "programName",
+              "programCode",
+              "deptCode"
+            ]
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching records.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/programsRecord"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported query parameter.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Programs"
+        ],
+        "summary": "Create a program",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "programName": {
+                  "type": "string",
+                  "description": "Program name"
+                },
+                "programCode": {
+                  "type": "string",
+                  "description": "Program code"
+                },
+                "deptCode": {
+                  "type": "string",
+                  "description": "Department code"
+                }
+              },
+              "required": [
+                "programName",
+                "programCode",
+                "deptCode"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Record created.",
+            "schema": {
+              "$ref": "#/definitions/CreatedRecord"
+            }
+          },
+          "400": {
+            "description": "Malformed request body.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "422": {
+            "description": "Invalid record or reference.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/programs/{id}": {
+      "get": {
+        "tags": [
+          "Programs"
+        ],
+        "summary": "Get a program",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record.",
+            "schema": {
+              "$ref": "#/definitions/programsRecord"
+            }
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "404": {
+            "description": "Record not found."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Programs"
+        ],
+        "summary": "Replace a program",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "programName": {
+                  "type": "string",
+                  "description": "Program name"
+                },
+                "programCode": {
+                  "type": "string",
+                  "description": "Program code"
+                },
+                "deptCode": {
+                  "type": "string",
+                  "description": "Department code"
+                }
+              },
+              "required": [
+                "programName",
+                "programCode",
+                "deptCode"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Record replaced."
+          },
+          "400": {
+            "description": "Invalid ID or request body."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "422": {
+            "description": "Invalid record or reference."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Programs"
+        ],
+        "summary": "Delete a program",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Record deleted."
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "409": {
+            "description": "A dependent record prevents deletion."
+          }
+        }
+      }
+    },
+    "/instructors/": {
+      "get": {
+        "tags": [
+          "Instructors"
+        ],
+        "summary": "List instructors",
+        "description": "Filters use exact-match field values. Page size is capped at 100.",
+        "parameters": [
+          {
+            "name": "fname",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by first name."
+          },
+          {
+            "name": "lname",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by last name."
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by email address."
+          },
+          {
+            "name": "deptCode",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by department code."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 1,
+            "minimum": 1
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 25,
+            "minimum": 1,
+            "maximum": 100
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "fname",
+              "lname",
+              "email",
+              "deptCode"
+            ]
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching records.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/instructorsRecord"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported query parameter.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Instructors"
+        ],
+        "summary": "Create a instructor",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "fname": {
+                  "type": "string",
+                  "description": "First name"
+                },
+                "lname": {
+                  "type": "string",
+                  "description": "Last name"
+                },
+                "email": {
+                  "type": "string",
+                  "format": "email",
+                  "description": "Email address"
+                },
+                "deptCode": {
+                  "type": "string",
+                  "description": "Department code"
+                }
+              },
+              "required": [
+                "fname",
+                "lname",
+                "email",
+                "deptCode"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Record created.",
+            "schema": {
+              "$ref": "#/definitions/CreatedRecord"
+            }
+          },
+          "400": {
+            "description": "Malformed request body.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "422": {
+            "description": "Invalid record or reference.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/instructors/{id}": {
+      "get": {
+        "tags": [
+          "Instructors"
+        ],
+        "summary": "Get a instructor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record.",
+            "schema": {
+              "$ref": "#/definitions/instructorsRecord"
+            }
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "404": {
+            "description": "Record not found."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Instructors"
+        ],
+        "summary": "Replace a instructor",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "fname": {
+                  "type": "string",
+                  "description": "First name"
+                },
+                "lname": {
+                  "type": "string",
+                  "description": "Last name"
+                },
+                "email": {
+                  "type": "string",
+                  "format": "email",
+                  "description": "Email address"
+                },
+                "deptCode": {
+                  "type": "string",
+                  "description": "Department code"
+                }
+              },
+              "required": [
+                "fname",
+                "lname",
+                "email",
+                "deptCode"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Record replaced."
+          },
+          "400": {
+            "description": "Invalid ID or request body."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "422": {
+            "description": "Invalid record or reference."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Instructors"
+        ],
+        "summary": "Delete a instructor",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Record deleted."
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "409": {
+            "description": "A dependent record prevents deletion."
+          }
+        }
+      }
+    },
+    "/terms/": {
+      "get": {
+        "tags": [
+          "Terms"
+        ],
+        "summary": "List terms",
+        "description": "Filters use exact-match field values. Page size is capped at 100.",
+        "parameters": [
+          {
+            "name": "termName",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by term name."
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by start date."
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by end date."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 1,
+            "minimum": 1
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 25,
+            "minimum": 1,
+            "maximum": 100
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "termName",
+              "startDate",
+              "endDate"
+            ]
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching records.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/termsRecord"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported query parameter.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Terms"
+        ],
+        "summary": "Create a term",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "termName": {
+                  "type": "string",
+                  "description": "Term name"
+                },
+                "startDate": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Start date"
+                },
+                "endDate": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "End date"
+                }
+              },
+              "required": [
+                "termName",
+                "startDate",
+                "endDate"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Record created.",
+            "schema": {
+              "$ref": "#/definitions/CreatedRecord"
+            }
+          },
+          "400": {
+            "description": "Malformed request body.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "422": {
+            "description": "Invalid record or reference.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/terms/{id}": {
+      "get": {
+        "tags": [
+          "Terms"
+        ],
+        "summary": "Get a term",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record.",
+            "schema": {
+              "$ref": "#/definitions/termsRecord"
+            }
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "404": {
+            "description": "Record not found."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Terms"
+        ],
+        "summary": "Replace a term",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "termName": {
+                  "type": "string",
+                  "description": "Term name"
+                },
+                "startDate": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Start date"
+                },
+                "endDate": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "End date"
+                }
+              },
+              "required": [
+                "termName",
+                "startDate",
+                "endDate"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Record replaced."
+          },
+          "400": {
+            "description": "Invalid ID or request body."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "422": {
+            "description": "Invalid record or reference."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Terms"
+        ],
+        "summary": "Delete a term",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Record deleted."
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "409": {
+            "description": "A dependent record prevents deletion."
+          }
+        }
+      }
+    },
+    "/course-sections/": {
+      "get": {
+        "tags": [
+          "Course sections"
+        ],
+        "summary": "List course sections",
+        "description": "Filters use exact-match field values. Page size is capped at 100.",
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by course id."
+          },
+          {
+            "name": "instructorId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by instructor id."
+          },
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by term id."
+          },
+          {
+            "name": "sectionNumber",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by section number."
+          },
+          {
+            "name": "capacity",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "description": "Filter by capacity."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 1,
+            "minimum": 1
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 25,
+            "minimum": 1,
+            "maximum": 100
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "courseId",
+              "instructorId",
+              "termId",
+              "sectionNumber",
+              "capacity"
+            ]
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching records.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/course_sectionsRecord"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported query parameter.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Course sections"
+        ],
+        "summary": "Create a course section",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "courseId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$",
+                  "description": "Course ID"
+                },
+                "instructorId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$",
+                  "description": "Instructor ID"
+                },
+                "termId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$",
+                  "description": "Term ID"
+                },
+                "sectionNumber": {
+                  "type": "string",
+                  "description": "Section number"
+                },
+                "capacity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Capacity"
+                }
+              },
+              "required": [
+                "courseId",
+                "instructorId",
+                "termId",
+                "sectionNumber",
+                "capacity"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Record created.",
+            "schema": {
+              "$ref": "#/definitions/CreatedRecord"
+            }
+          },
+          "400": {
+            "description": "Malformed request body.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "422": {
+            "description": "Invalid record or reference.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/course-sections/{id}": {
+      "get": {
+        "tags": [
+          "Course sections"
+        ],
+        "summary": "Get a course section",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record.",
+            "schema": {
+              "$ref": "#/definitions/course_sectionsRecord"
+            }
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "404": {
+            "description": "Record not found."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Course sections"
+        ],
+        "summary": "Replace a course section",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "courseId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$",
+                  "description": "Course ID"
+                },
+                "instructorId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$",
+                  "description": "Instructor ID"
+                },
+                "termId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$",
+                  "description": "Term ID"
+                },
+                "sectionNumber": {
+                  "type": "string",
+                  "description": "Section number"
+                },
+                "capacity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Capacity"
+                }
+              },
+              "required": [
+                "courseId",
+                "instructorId",
+                "termId",
+                "sectionNumber",
+                "capacity"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Record replaced."
+          },
+          "400": {
+            "description": "Invalid ID or request body."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "422": {
+            "description": "Invalid record or reference."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Course sections"
+        ],
+        "summary": "Delete a course section",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Record deleted."
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "409": {
+            "description": "A dependent record prevents deletion."
+          }
+        }
+      }
+    },
+    "/enrollments/": {
+      "get": {
+        "tags": [
+          "Enrollments"
+        ],
+        "summary": "List enrollments",
+        "description": "Filters use exact-match field values. Page size is capped at 100.",
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by student id."
+          },
+          {
+            "name": "sectionId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by section id."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by enrollment status."
+          },
+          {
+            "name": "enrolledAt",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Filter by enrolled date."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 1,
+            "minimum": 1
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 25,
+            "minimum": 1,
+            "maximum": 100
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "studentId",
+              "sectionId",
+              "status",
+              "enrolledAt"
+            ]
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching records.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/enrollmentsRecord"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported query parameter.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Enrollments"
+        ],
+        "summary": "Create a enrollment",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "studentId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$",
+                  "description": "Student ID"
+                },
+                "sectionId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$",
+                  "description": "Section ID"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "enrolled",
+                    "waitlisted",
+                    "withdrawn"
+                  ],
+                  "description": "Enrollment status"
+                },
+                "enrolledAt": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Enrolled date"
+                }
+              },
+              "required": [
+                "studentId",
+                "sectionId",
+                "status",
+                "enrolledAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Record created.",
+            "schema": {
+              "$ref": "#/definitions/CreatedRecord"
+            }
+          },
+          "400": {
+            "description": "Malformed request body.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "422": {
+            "description": "Invalid record or reference.",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/enrollments/{id}": {
+      "get": {
+        "tags": [
+          "Enrollments"
+        ],
+        "summary": "Get a enrollment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record.",
+            "schema": {
+              "$ref": "#/definitions/enrollmentsRecord"
+            }
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "404": {
+            "description": "Record not found."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Enrollments"
+        ],
+        "summary": "Replace a enrollment",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "studentId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$",
+                  "description": "Student ID"
+                },
+                "sectionId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$",
+                  "description": "Section ID"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "enrolled",
+                    "waitlisted",
+                    "withdrawn"
+                  ],
+                  "description": "Enrollment status"
+                },
+                "enrolledAt": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Enrolled date"
+                }
+              },
+              "required": [
+                "studentId",
+                "sectionId",
+                "status",
+                "enrolledAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Record replaced."
+          },
+          "400": {
+            "description": "Invalid ID or request body."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "422": {
+            "description": "Invalid record or reference."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Enrollments"
+        ],
+        "summary": "Delete a enrollment",
+        "description": "Requires a signed-in GitHub OAuth session.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Record deleted."
+          },
+          "400": {
+            "description": "Invalid MongoDB ObjectId."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Record not found."
+          },
+          "409": {
+            "description": "A dependent record prevents deletion."
           }
         }
       }
     }
   },
-  "Schemes": [
-    "http",
-    "https"
-  ]
+  "definitions": {
+    "studentsInput": {
+      "type": "object",
+      "properties": {
+        "fname": {
+          "type": "string",
+          "description": "First name"
+        },
+        "lname": {
+          "type": "string",
+          "description": "Last name"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address"
+        },
+        "major": {
+          "type": "string",
+          "description": "Major"
+        },
+        "programCode": {
+          "type": "string",
+          "description": "Program code"
+        },
+        "gender": {
+          "type": "string",
+          "description": "Gender"
+        },
+        "city": {
+          "type": "string",
+          "description": "City"
+        },
+        "state": {
+          "type": "string",
+          "description": "State / province"
+        },
+        "birthdate": {
+          "type": "string",
+          "format": "date",
+          "description": "Birth date"
+        }
+      },
+      "required": [
+        "fname",
+        "lname",
+        "email",
+        "major",
+        "gender",
+        "city",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "studentsRecord": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "readOnly": true
+        },
+        "fname": {
+          "type": "string",
+          "description": "First name"
+        },
+        "lname": {
+          "type": "string",
+          "description": "Last name"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address"
+        },
+        "major": {
+          "type": "string",
+          "description": "Major"
+        },
+        "programCode": {
+          "type": "string",
+          "description": "Program code"
+        },
+        "gender": {
+          "type": "string",
+          "description": "Gender"
+        },
+        "city": {
+          "type": "string",
+          "description": "City"
+        },
+        "state": {
+          "type": "string",
+          "description": "State / province"
+        },
+        "birthdate": {
+          "type": "string",
+          "format": "date",
+          "description": "Birth date"
+        }
+      },
+      "required": [
+        "_id",
+        "fname",
+        "lname",
+        "email",
+        "major",
+        "gender",
+        "city",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "departmentsInput": {
+      "type": "object",
+      "properties": {
+        "department": {
+          "type": "string",
+          "description": "Department name"
+        },
+        "deptCode": {
+          "type": "string",
+          "description": "Department code"
+        }
+      },
+      "required": [
+        "department",
+        "deptCode"
+      ],
+      "additionalProperties": false
+    },
+    "departmentsRecord": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "readOnly": true
+        },
+        "department": {
+          "type": "string",
+          "description": "Department name"
+        },
+        "deptCode": {
+          "type": "string",
+          "description": "Department code"
+        }
+      },
+      "required": [
+        "_id",
+        "department",
+        "deptCode"
+      ],
+      "additionalProperties": false
+    },
+    "coursesInput": {
+      "type": "object",
+      "properties": {
+        "deptCode": {
+          "type": "string",
+          "description": "Department code"
+        },
+        "courseNum": {
+          "type": "string",
+          "description": "Course number"
+        },
+        "courseName": {
+          "type": "string",
+          "description": "Course name"
+        }
+      },
+      "required": [
+        "deptCode",
+        "courseNum",
+        "courseName"
+      ],
+      "additionalProperties": false
+    },
+    "coursesRecord": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "readOnly": true
+        },
+        "deptCode": {
+          "type": "string",
+          "description": "Department code"
+        },
+        "courseNum": {
+          "type": "string",
+          "description": "Course number"
+        },
+        "courseName": {
+          "type": "string",
+          "description": "Course name"
+        }
+      },
+      "required": [
+        "_id",
+        "deptCode",
+        "courseNum",
+        "courseName"
+      ],
+      "additionalProperties": false
+    },
+    "programsInput": {
+      "type": "object",
+      "properties": {
+        "programName": {
+          "type": "string",
+          "description": "Program name"
+        },
+        "programCode": {
+          "type": "string",
+          "description": "Program code"
+        },
+        "deptCode": {
+          "type": "string",
+          "description": "Department code"
+        }
+      },
+      "required": [
+        "programName",
+        "programCode",
+        "deptCode"
+      ],
+      "additionalProperties": false
+    },
+    "programsRecord": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "readOnly": true
+        },
+        "programName": {
+          "type": "string",
+          "description": "Program name"
+        },
+        "programCode": {
+          "type": "string",
+          "description": "Program code"
+        },
+        "deptCode": {
+          "type": "string",
+          "description": "Department code"
+        }
+      },
+      "required": [
+        "_id",
+        "programName",
+        "programCode",
+        "deptCode"
+      ],
+      "additionalProperties": false
+    },
+    "instructorsInput": {
+      "type": "object",
+      "properties": {
+        "fname": {
+          "type": "string",
+          "description": "First name"
+        },
+        "lname": {
+          "type": "string",
+          "description": "Last name"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address"
+        },
+        "deptCode": {
+          "type": "string",
+          "description": "Department code"
+        }
+      },
+      "required": [
+        "fname",
+        "lname",
+        "email",
+        "deptCode"
+      ],
+      "additionalProperties": false
+    },
+    "instructorsRecord": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "readOnly": true
+        },
+        "fname": {
+          "type": "string",
+          "description": "First name"
+        },
+        "lname": {
+          "type": "string",
+          "description": "Last name"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address"
+        },
+        "deptCode": {
+          "type": "string",
+          "description": "Department code"
+        }
+      },
+      "required": [
+        "_id",
+        "fname",
+        "lname",
+        "email",
+        "deptCode"
+      ],
+      "additionalProperties": false
+    },
+    "termsInput": {
+      "type": "object",
+      "properties": {
+        "termName": {
+          "type": "string",
+          "description": "Term name"
+        },
+        "startDate": {
+          "type": "string",
+          "format": "date",
+          "description": "Start date"
+        },
+        "endDate": {
+          "type": "string",
+          "format": "date",
+          "description": "End date"
+        }
+      },
+      "required": [
+        "termName",
+        "startDate",
+        "endDate"
+      ],
+      "additionalProperties": false
+    },
+    "termsRecord": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "readOnly": true
+        },
+        "termName": {
+          "type": "string",
+          "description": "Term name"
+        },
+        "startDate": {
+          "type": "string",
+          "format": "date",
+          "description": "Start date"
+        },
+        "endDate": {
+          "type": "string",
+          "format": "date",
+          "description": "End date"
+        }
+      },
+      "required": [
+        "_id",
+        "termName",
+        "startDate",
+        "endDate"
+      ],
+      "additionalProperties": false
+    },
+    "course_sectionsInput": {
+      "type": "object",
+      "properties": {
+        "courseId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$",
+          "description": "Course ID"
+        },
+        "instructorId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$",
+          "description": "Instructor ID"
+        },
+        "termId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$",
+          "description": "Term ID"
+        },
+        "sectionNumber": {
+          "type": "string",
+          "description": "Section number"
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Capacity"
+        }
+      },
+      "required": [
+        "courseId",
+        "instructorId",
+        "termId",
+        "sectionNumber",
+        "capacity"
+      ],
+      "additionalProperties": false
+    },
+    "course_sectionsRecord": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "readOnly": true
+        },
+        "courseId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$",
+          "description": "Course ID"
+        },
+        "instructorId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$",
+          "description": "Instructor ID"
+        },
+        "termId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$",
+          "description": "Term ID"
+        },
+        "sectionNumber": {
+          "type": "string",
+          "description": "Section number"
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Capacity"
+        }
+      },
+      "required": [
+        "_id",
+        "courseId",
+        "instructorId",
+        "termId",
+        "sectionNumber",
+        "capacity"
+      ],
+      "additionalProperties": false
+    },
+    "enrollmentsInput": {
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$",
+          "description": "Student ID"
+        },
+        "sectionId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$",
+          "description": "Section ID"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "enrolled",
+            "waitlisted",
+            "withdrawn"
+          ],
+          "description": "Enrollment status"
+        },
+        "enrolledAt": {
+          "type": "string",
+          "format": "date",
+          "description": "Enrolled date"
+        }
+      },
+      "required": [
+        "studentId",
+        "sectionId",
+        "status",
+        "enrolledAt"
+      ],
+      "additionalProperties": false
+    },
+    "enrollmentsRecord": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "readOnly": true
+        },
+        "studentId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$",
+          "description": "Student ID"
+        },
+        "sectionId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$",
+          "description": "Section ID"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "enrolled",
+            "waitlisted",
+            "withdrawn"
+          ],
+          "description": "Enrollment status"
+        },
+        "enrolledAt": {
+          "type": "string",
+          "format": "date",
+          "description": "Enrolled date"
+        }
+      },
+      "required": [
+        "_id",
+        "studentId",
+        "sectionId",
+        "status",
+        "enrolledAt"
+      ],
+      "additionalProperties": false
+    },
+    "CreatedRecord": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "_id"
+      ]
+    },
+    "OAuthUser": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string"
+        },
+        "githubId": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "avatarUrl": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "editor",
+            "admin"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "_id",
+        "githubId",
+        "role"
+      ]
+    },
+    "SessionStatus": {
+      "type": "object",
+      "properties": {
+        "authenticated": {
+          "type": "boolean"
+        },
+        "githubOAuthConfigured": {
+          "type": "boolean"
+        },
+        "user": {
+          "type": "object",
+          "properties": {
+            "displayName": {
+              "type": "string"
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "editor",
+                "admin"
+              ]
+            }
+          }
+        }
+      },
+      "required": [
+        "authenticated",
+        "githubOAuthConfigured"
+      ]
+    },
+    "Health": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok"
+          ]
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "GraphQLResult": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "object"
+        }
+      }
+    }
+  }
 }
