@@ -386,6 +386,97 @@ test('GET support routes are available and protected user routes reject anonymou
     });
 });
 
+test('JSON login requests return an authorization URL while browser login redirects', async (context) => {
+    const originalEnvironment = {
+        clientId: process.env.GITHUB_CLIENT_ID,
+        clientSecret: process.env.GITHUB_CLIENT_SECRET,
+        callbackUrl: process.env.CALLBACK_URL
+    };
+    process.env.GITHUB_CLIENT_ID = 'test-client-id';
+    process.env.GITHUB_CLIENT_SECRET = 'test-client-secret';
+    process.env.CALLBACK_URL = 'http://localhost:3001/github/callback';
+
+    try {
+        await withApi(context, makeDatabase().database, async (baseUrl) => {
+            const jsonResponse = await fetch(`${baseUrl}/login`, {
+                headers: { Accept: 'application/json' },
+                redirect: 'manual'
+            });
+            const payload = await jsonResponse.json() as { authorizationUrl: string };
+            const authorizationUrl = new URL(payload.authorizationUrl);
+
+            assert.equal(jsonResponse.status, 200);
+            assert.equal(authorizationUrl.origin, 'https://github.com');
+            assert.equal(authorizationUrl.pathname, '/login/oauth/authorize');
+            assert.equal(authorizationUrl.searchParams.get('client_id'), 'test-client-id');
+            assert.equal(
+                authorizationUrl.searchParams.get('redirect_uri'),
+                'http://localhost:3001/github/callback'
+            );
+            assert.match(authorizationUrl.searchParams.get('state') ?? '', /^[a-f0-9]{64}$/);
+            assert.ok(jsonResponse.headers.get('set-cookie'));
+
+            const browserResponse = await fetch(`${baseUrl}/login`, {
+                headers: { Accept: 'text/html' },
+                redirect: 'manual'
+            });
+            assert.equal(browserResponse.status, 302);
+            assert.match(
+                browserResponse.headers.get('location') ?? '',
+                /^https:\/\/github\.com\/login\/oauth\/authorize\?/
+            );
+        });
+    } finally {
+        if (originalEnvironment.clientId === undefined) {
+            delete process.env.GITHUB_CLIENT_ID;
+        } else {
+            process.env.GITHUB_CLIENT_ID = originalEnvironment.clientId;
+        }
+        if (originalEnvironment.clientSecret === undefined) {
+            delete process.env.GITHUB_CLIENT_SECRET;
+        } else {
+            process.env.GITHUB_CLIENT_SECRET = originalEnvironment.clientSecret;
+        }
+        if (originalEnvironment.callbackUrl === undefined) {
+            delete process.env.CALLBACK_URL;
+        } else {
+            process.env.CALLBACK_URL = originalEnvironment.callbackUrl;
+        }
+    }
+});
+
+test('Swagger UI uses the request protocol for API requests', async (context) => {
+    const fake = makeDatabase();
+    await withApi(context, fake.database, async (baseUrl) => {
+        const response = await fetch(`${baseUrl}/api-docs/`);
+        const html = await response.text();
+        const initializerResponse = await fetch(`${baseUrl}/api-docs/swagger-ui-init.js`);
+        const initializer = await initializerResponse.text();
+        const specificationResponse = await fetch(`${baseUrl}/api-docs/openapi.json`);
+        const specification = await specificationResponse.json() as {
+            schemes: string[];
+            paths: Record<string, {
+                get?: {
+                    description?: string;
+                    responses?: Record<string, unknown>;
+                };
+            }>;
+        };
+
+        assert.equal(response.status, 200);
+        assert.match(html, /swagger-ui-init\.js/);
+        assert.equal(initializerResponse.status, 200);
+        assert.match(initializer, /\/api-docs\/openapi\.json/);
+        assert.equal(specificationResponse.status, 200);
+        assert.deepEqual(specification.schemes, ['http']);
+        assert.match(
+            specification.paths['/login']?.get?.description ?? '',
+            /JSON requests return an authorizationUrl/
+        );
+        assert.ok(specification.paths['/login']?.get?.responses?.['200']);
+    });
+});
+
 test('API responses include security headers', async (context) => {
     const fake = makeDatabase();
     await withApi(context, fake.database, async (baseUrl) => {
@@ -448,17 +539,19 @@ test('GraphQL mutations require authentication and are not accepted over GET', a
 test('CORS allows credentialed requests from the frontend origin', async (context) => {
     const fake = makeDatabase();
     await withApi(context, fake.database, async (baseUrl) => {
-        const response = await fetch(`${baseUrl}/students`, {
-            method: 'OPTIONS',
-            headers: {
-                Origin: 'http://localhost:5173',
-                'Access-Control-Request-Method': 'POST',
-                'Access-Control-Request-Headers': 'content-type'
-            }
-        });
+        for (const origin of ['http://localhost:5173', 'http://127.0.0.1:5173']) {
+            const response = await fetch(`${baseUrl}/students`, {
+                method: 'OPTIONS',
+                headers: {
+                    Origin: origin,
+                    'Access-Control-Request-Method': 'POST',
+                    'Access-Control-Request-Headers': 'content-type'
+                }
+            });
 
-        assert.equal(response.status, 204);
-        assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:5173');
-        assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
+            assert.equal(response.status, 204);
+            assert.equal(response.headers.get('access-control-allow-origin'), origin);
+            assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
+        }
     });
 });

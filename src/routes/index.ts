@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import passport from 'passport';
 import { getFrontendUrl } from '../config/frontend.js';
-import { isGithubOAuthConfigured } from '../config/github-oauth.js';
+import {
+    getGithubAuthorizationUrl,
+    isGithubOAuthConfigured
+} from '../config/github-oauth.js';
+import { createOAuthState } from '../middleware/oauth-state-store.js';
 import { createAllRecordRoutes } from './records.js';
 import graphql from './graphql.js';
 import swagger from './swagger.js';
@@ -33,6 +37,13 @@ router.get('/auth/status', (req, res) => {
 router.get('/login', (req, res, next) => {
     if (!isGithubOAuthConfigured()) {
         res.status(503).json({ error: 'GitHub OAuth is not configured.' });
+        return;
+    }
+    if (req.accepts(['html', 'json']) === 'json') {
+        const state = createOAuthState(req);
+        res.status(200).json({
+            authorizationUrl: getGithubAuthorizationUrl(state)
+        });
         return;
     }
     passport.authenticate('github')(req, res, next);

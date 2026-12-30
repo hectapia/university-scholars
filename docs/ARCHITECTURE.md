@@ -14,14 +14,14 @@ flowchart LR
     API -->|Swagger UI| Browser
 ```
 
-The React frontend uses the API for academic records and session status. Express provides REST routes, GraphQL queries/mutations, OAuth session routes, user administration, health checks, and Swagger UI. MongoDB stores academic collections, OAuth users, and production session data.
+The React frontend uses the API for academic records and session status. Express provides REST routes, GraphQL queries/mutations, OAuth session routes, user administration, health checks, and Swagger UI. On startup, the API creates any missing academic collections, the OAuth `users` collection, and the persistent `sessions` collection; it also ensures a unique index for user GitHub IDs. MongoDB stores academic records, user roles, and session data.
 
 ## Data model
 
 ```mermaid
 erDiagram
     DEPARTMENTS ||--o{ PROGRAMS : offers
-    PROGRAMS ||--o{ STUDENTS : studies
+    PROGRAMS o|--o{ STUDENTS : studies
     DEPARTMENTS ||--o{ INSTRUCTORS : employs
     DEPARTMENTS ||--o{ COURSES : owns
     COURSES ||--o{ COURSE_SECTIONS : scheduled_as
@@ -29,16 +29,81 @@ erDiagram
     TERMS ||--o{ COURSE_SECTIONS : contains
     STUDENTS ||--o{ ENROLLMENTS : has
     COURSE_SECTIONS ||--o{ ENROLLMENTS : includes
+    STUDENTS {
+        ObjectId _id
+        string fname
+        string lname
+        string email
+        string major
+        string programCode "optional"
+        string gender
+        string city
+        string state
+        string birthdate "optional YYYY-MM-DD"
+    }
+    DEPARTMENTS {
+        ObjectId _id
+        string department
+        string deptCode
+    }
+    COURSES {
+        ObjectId _id
+        string deptCode
+        string courseNum
+        string courseName
+    }
+    PROGRAMS {
+        ObjectId _id
+        string programName
+        string programCode
+        string deptCode
+    }
+    INSTRUCTORS {
+        ObjectId _id
+        string fname
+        string lname
+        string email
+        string deptCode
+    }
+    TERMS {
+        ObjectId _id
+        string termName
+        string startDate "YYYY-MM-DD"
+        string endDate "YYYY-MM-DD"
+    }
+    COURSE_SECTIONS {
+        ObjectId _id
+        ObjectId courseId
+        ObjectId instructorId
+        ObjectId termId
+        string sectionNumber
+        number capacity
+    }
+    ENROLLMENTS {
+        ObjectId _id
+        ObjectId studentId
+        ObjectId sectionId
+        string status
+        string enrolledAt "YYYY-MM-DD"
+    }
     USERS {
         ObjectId _id
         string githubId
+        string displayName
+        string username
+        string avatarUrl
         string role
         date createdAt
         date lastLoginAt
     }
+    SESSIONS {
+        string _id
+        date expires
+        string session
+    }
 ```
 
-Academic relationships use ObjectId strings in section/enrollment documents and are checked against the target collection on writes. Course/program/instructor department associations use `deptCode` to retain compatibility with existing records. MongoDB does not enforce foreign keys, so the application checks references before insert/replace.
+The ERD lists all eight academic collections, plus `users` and the `sessions` collection used by `connect-mongo`. Each academic record has a MongoDB-generated `_id`; date-only academic values are stored as `YYYY-MM-DD` strings. Academic relationships use ObjectId strings in section/enrollment documents and are checked against the target collection on writes. Course/program/instructor department associations use `deptCode` to retain compatibility with existing records, and `programCode` is optional on students. MongoDB does not enforce academic foreign keys, so the application checks references before insert/replace. Session documents store the session payload as a serialized string.
 
 ## API and access boundaries
 
