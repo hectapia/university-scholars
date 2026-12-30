@@ -105,4 +105,4 @@ The root `render.yaml` defines the API web service and the static React frontend
 
 ## Project identity
 
-The intended GitHub repository is [`hectapia/university-scholars`](https://github.com/hectapia/university-scholars). The repository rename must be completed in GitHub settings; update the local `origin` URL after GitHub confirms the new repository URL.
+The GitHub repository is [`hectapia/university-scholars`](https://github.com/hectapia/university-scholars), and the local `origin` remote points to its URL.

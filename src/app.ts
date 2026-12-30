@@ -12,7 +12,10 @@ import {
 } from 'passport-github2';
 import type OAuth2Strategy from 'passport-oauth2';
 import passport from 'passport';
-import { isGithubOAuthConfigured } from './config/github-oauth.js';
+import {
+    githubAuthorizationEndpoint,
+    isGithubOAuthConfigured
+} from './config/github-oauth.js';
 import { getFrontendOrigin, getFrontendUrl } from './config/frontend.js';
 import { getDatabase } from './data/database.js';
 import asyncHandler, { type AsyncRouteHandler } from './middleware/async-handler.js';
@@ -37,12 +40,33 @@ const adminGithubIds = (): Set<string> =>
         .map((id) => id.trim())
         .filter(Boolean));
 
+const getAllowedFrontendOrigins = (): string[] => {
+    const frontendOrigin = getFrontendOrigin();
+    const origins = [frontendOrigin];
+    if (process.env.NODE_ENV === 'production') {
+        return origins;
+    }
+
+    const frontendUrl = new URL(frontendOrigin);
+    const localHostname = frontendUrl.hostname === 'localhost'
+        ? '127.0.0.1'
+        : frontendUrl.hostname === '127.0.0.1'
+            ? 'localhost'
+            : undefined;
+    if (localHostname) {
+        frontendUrl.hostname = localHostname;
+        origins.push(frontendUrl.origin);
+    }
+    return origins;
+};
+
 const configurePassport = (): void => {
     if (isGithubOAuthConfigured()) {
         passport.use('github', new GitHubStrategy({
             clientID: process.env.GITHUB_CLIENT_ID!,
             clientSecret: process.env.GITHUB_CLIENT_SECRET!,
             callbackURL: process.env.CALLBACK_URL!,
+            authorizationURL: githubAuthorizationEndpoint,
             store: new OAuthStateStore()
         }, verifyGithubUser));
     }
@@ -134,7 +158,7 @@ export const createApp = (
     app.use(passport.initialize());
     app.use(passport.session());
     app.use(cors({
-        origin: getFrontendOrigin(),
+        origin: getAllowedFrontendOrigins(),
         credentials: true,
         methods: ['POST', 'GET', 'PUT', 'PATCH', 'OPTIONS', 'DELETE'],
         allowedHeaders: [

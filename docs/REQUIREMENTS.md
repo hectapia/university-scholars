@@ -2,7 +2,7 @@
 
 ## Problem and users
 
-University Scholars provides a single, documented interface for managing university academic data. Primary users are students and staff browsing public academic records, authenticated editors maintaining records, and administrators managing editor access.
+University Scholars serves students and staff browsing student profiles, departments, programs, courses, instructors, terms, course sections, and enrollments. Authenticated editors maintain those academic records: departments organize programs, courses, and instructors; programs may be associated with students; courses, instructors, and terms define course sections; and enrollments connect students to sections with an enrollment status. Administrators manage GitHub-linked users and their editor or administrator roles, while MongoDB-backed sessions preserve authenticated access.
 
 ## Functional requirements
 

@@ -2,6 +2,15 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import type OAuth2Strategy from 'passport-oauth2';
 
+export const createOAuthState = (req: Request): string => {
+    if (!req.session) {
+        throw new Error('OAuth state requires an active session.');
+    }
+    const state = randomBytes(32).toString('hex');
+    req.session.oauthState = state;
+    return state;
+};
+
 export class OAuthStateStore implements OAuth2Strategy.StateStore {
     store(
         req: Request,
@@ -26,9 +35,7 @@ export class OAuthStateStore implements OAuth2Strategy.StateStore {
             return;
         }
 
-        const state = randomBytes(32).toString('hex');
-        req.session.oauthState = state;
-        done(null, state);
+        done(null, createOAuthState(req));
     }
 
     verify(

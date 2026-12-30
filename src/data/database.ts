@@ -1,7 +1,19 @@
-import { MongoClient, type Db } from 'mongodb';
+import { MongoClient, MongoServerError, type Db } from 'mongodb';
+import { academicResources } from '../config/academic-resources.js';
 
 let client: MongoClient | undefined;
 let database: Db | undefined;
+
+const ensureCollectionExists = async (db: Db, name: string): Promise<void> => {
+    try {
+        await db.createCollection(name);
+    } catch (error) {
+        if (error instanceof MongoServerError && error.code === 48) {
+            return;
+        }
+        throw error;
+    }
+};
 
 export const connectToDatabase = async (
     url = process.env.MONGODB_URL,
@@ -16,8 +28,20 @@ export const connectToDatabase = async (
 
     client = new MongoClient(url);
     await client.connect();
-    database = databaseName ? client.db(databaseName) : client.db();
-    await database.collection('users').createIndex({ githubId: 1 }, { unique: true });
+    const connectedDatabase = databaseName ? client.db(databaseName) : client.db();
+    const requiredCollections = new Set([
+        ...Object.values(academicResources).map(({ collection }) => collection),
+        'users',
+        'sessions'
+    ]);
+    for (const name of requiredCollections) {
+        await ensureCollectionExists(connectedDatabase, name);
+    }
+    await connectedDatabase.collection('users').createIndex(
+        { githubId: 1 },
+        { unique: true }
+    );
+    database = connectedDatabase;
     return database;
 };
 

@@ -83,8 +83,19 @@ const paths: Record<string, unknown> = {
         get: {
             tags: ['Authentication'],
             summary: 'Start GitHub OAuth sign-in',
+            description: 'Browser requests redirect to GitHub. JSON requests return an authorizationUrl; open it in a browser to continue sign-in.',
             responses: {
-                '302': { description: 'Redirects to GitHub OAuth.' },
+                '200': {
+                    description: 'Authorization URL to open in a browser.',
+                    schema: {
+                        type: 'object',
+                        properties: {
+                            authorizationUrl: { type: 'string', format: 'uri' }
+                        },
+                        required: ['authorizationUrl']
+                    }
+                },
+                '302': { description: 'Redirects the browser to GitHub OAuth.' },
                 '503': { description: 'GitHub OAuth is not configured.' }
             }
         }
